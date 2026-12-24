@@ -293,6 +293,167 @@ pub fn edit_element(
     Ok(candidate)
 }
 
+/// IL text of one element.
+pub fn element_text(network: &plc::Network, target: Target) -> Option<String> {
+    match target {
+        Target::Condition(i) => {
+            let mut text = String::new();
+            emit_expr(condition_at(&network.condition, i)?, &mut text);
+            Some(text.trim().to_owned())
+        }
+        Target::Action(i) => network.actions.get(i).map(|a| a.label()),
+    }
+}
+/// Where an element inserted next to `target` ends up.
+pub fn inserted_target(
+    network: &plc::Network,
+    target: Target,
+    condition: bool,
+    place: Placement,
+) -> Target {
+    let shift = usize::from(place != Placement::Before);
+    match (target, condition) {
+        (Target::Condition(i), true) => Target::Condition(i + shift),
+        (Target::Action(i), false) => Target::Action(i + shift),
+        (Target::Action(_), true) => Target::Condition(
+            (0..)
+                .take_while(|i| condition_at(&network.condition, *i).is_some())
+                .count(),
+        ),
+        (Target::Condition(_), false) => Target::Action(network.actions.len()),
+    }
+}
+/// Contact left behind when the last condition is deleted. M1001 is always OFF while the PLC
+/// runs, so the outputs of an unfinished network can never switch on by themselves.
+const IDLE_CONTACT: &str = "LD M1001";
+
+/// A general-purpose M bit (M0..M511) not mentioned in the project, also not as part of a
+/// group such as K4M496.
+fn spare_bit(project_text: &str) -> Option<String> {
+    let used: Vec<usize> = project_text
+        .split(['M', 'm'])
+        .skip(1)
+        .filter_map(|rest| {
+            let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+            rest[..end].parse().ok()
+        })
+        .collect();
+    (0..512)
+        .rev()
+        .find(|n| !used.iter().any(|u| (*u..*u + 32).contains(n)))
+        .map(|n| format!("M{n}"))
+}
+
+/// Removes a network together with the comment block above it.
+pub fn remove_network(
+    source: &str,
+    language: SourceLanguage,
+    index: usize,
+) -> Result<String, String> {
+    let program = editable_program(source, language)?;
+    let (start, end) = network_block(&program, source, index)?;
+    let mut lines: Vec<&str> = source.lines().collect();
+    lines.drain(start..end);
+    let candidate = lines.join("\n") + "\n";
+    compile(&candidate).map_err(|e| e.to_string())?;
+    Ok(candidate)
+}
+
+/// Deletes one element. A network cannot be compiled without a condition or an output, so the
+/// last one is replaced by a harmless placeholder, returned for editing; deleting what is
+/// left of such a network removes it.
+pub fn delete_element(
+    source: &str,
+    language: SourceLanguage,
+    network: usize,
+    target: Target,
+    project_text: &str,
+) -> Result<(String, Option<Target>), String> {
+    let program = editable_program(source, language)?;
+    let net = program
+        .networks
+        .get(network)
+        .ok_or(tr("Ağ artık mevcut değil; yeniden seçin."))?;
+    let plain = |op| edit_element(source, language, network, target, op);
+    let last_condition = condition_at(&net.condition, 1).is_none();
+    let last = match target {
+        Target::Condition(_) => last_condition,
+        Target::Action(_) => net.actions.len() == 1,
+    };
+    if !last || has_saved(&net.condition) {
+        return Ok((plain(ElementEdit::Delete)?, None));
+    }
+    let idle = last_condition
+        && element_text(net, Target::Condition(0)).as_deref() == Some(IDLE_CONTACT);
+    if idle && net.actions.len() == 1 {
+        return Ok((remove_network(source, language, network)?, None));
+    }
+    let placeholder = match target {
+        Target::Condition(_) if idle => return Ok((plain(ElementEdit::Delete)?, None)),
+        Target::Condition(_) => IDLE_CONTACT.to_owned(),
+        Target::Action(_) => format!(
+            "OUT {}",
+            spare_bit(project_text).ok_or(tr(
+                "Son çıkış komutu silinemez; ağı kaldırın veya komutu değiştirin."
+            ))?
+        ),
+    };
+    Ok((plain(ElementEdit::Replace(placeholder))?, Some(target)))
+}
+
+/// Moves one element next to another, also across networks, as a single edit. Returns the
+/// new source and the element's new place.
+pub fn move_element(
+    source: &str,
+    language: SourceLanguage,
+    from: (usize, Target),
+    to: (usize, Target),
+    place: Placement,
+    project_text: &str,
+) -> Result<(String, (usize, Target)), String> {
+    if from == to {
+        return Ok((source.to_owned(), from));
+    }
+    let program = editable_program(source, language)?;
+    let missing = || tr("Eleman artık mevcut değil; yeniden seçin.").to_owned();
+    let text = program
+        .networks
+        .get(from.0)
+        .and_then(|n| element_text(n, from.1))
+        .ok_or_else(missing)?;
+    let destination = program.networks.get(to.0).ok_or_else(missing)?;
+    let condition = matches!(from.1, Target::Condition(_));
+    let op = if condition {
+        ElementEdit::InsertCondition(text, place)
+    } else {
+        ElementEdit::InsertAction(text, place)
+    };
+    let mut new = inserted_target(destination, to.1, condition, place);
+    let inserted = edit_element(source, language, to.0, to.1, op)?;
+    if from.0 != to.0 {
+        let (result, _) = delete_element(&inserted, language, from.0, from.1, project_text)?;
+        let count = compile(&result).map_err(|e| e.to_string())?.networks.len();
+        let removed = count < program.networks.len() && from.0 < to.0;
+        return Ok((result, (to.0 - usize::from(removed), new)));
+    }
+    // Within one network the insertion may have shifted the original, and removing the
+    // original may shift the copy.
+    let mut old = from.1;
+    match (&mut old, &mut new) {
+        (Target::Condition(old), Target::Condition(new))
+        | (Target::Action(old), Target::Action(new)) => {
+            if *new <= *old {
+                *old += 1;
+            } else {
+                *new -= 1;
+            }
+        }
+        _ => {}
+    }
+    let result = edit_element(&inserted, language, from.0, old, ElementEdit::Delete)?;
+    Ok((result, (to.0, new)))
+}
+
 #[derive(Clone, Copy)]
 pub enum Edit {
     SeriesNo(Device),
@@ -582,6 +743,73 @@ pub fn set_network_comment(
 
 #[cfg(test)]
 mod tests {
+    fn labels(source: &str) -> Vec<Vec<String>> {
+        let p = plc::compile(source).unwrap();
+        p.networks
+            .iter()
+            .map(|n| {
+                (0..)
+                    .map_while(|i| element_text(n, Target::Condition(i)))
+                    .chain(n.actions.iter().map(|a| a.label()))
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn deleting_the_last_element_leaves_a_safe_placeholder_then_removes_the_network() {
+        let il = SourceLanguage::Il;
+        let source = "; Bir\nLD X0\nOUT Y0\n\n; İki\nLD X1\nOUT Y1\nEND\n";
+        let contact = Target::Condition(0);
+        let output = Target::Action(0);
+        let (s, edit) = delete_element(source, il, 0, contact, source).unwrap();
+        assert_eq!(edit, Some(contact));
+        assert_eq!(labels(&s)[0], ["LD M1001", "OUT Y0"]);
+        // Nothing real is left on the condition side: deleting the output drops the network
+        // and its comment, not the neighbour's.
+        let (s, edit) = delete_element(&s, il, 0, output, &s).unwrap();
+        assert_eq!(edit, None);
+        assert_eq!(labels(&s), [["LD X1", "OUT Y1"]]);
+        assert!(!s.contains("Bir") && s.contains("İki"));
+        let used = "LD X0\nMOV K4M500 D0\nOUT M490";
+        let (s, edit) = delete_element(source, il, 1, output, used).unwrap();
+        assert_eq!(edit, Some(output));
+        assert_eq!(labels(&s)[1], ["LD X1", "OUT M489"]);
+    }
+
+    #[test]
+    fn elements_move_within_and_between_networks() {
+        let il = SourceLanguage::Il;
+        let source = "LD X0\nAND X1\nAND X2\nOUT Y0\nOUT Y1\nLD X3\nOUT Y2\nEND\n";
+        let c = Target::Condition;
+        let a = Target::Action;
+        let run = |from, to, place| {
+            let (s, (net, target)) = move_element(source, il, from, to, place, source).unwrap();
+            let p = plc::compile(&s).unwrap();
+            let moved = element_text(&p.networks[net], target).unwrap();
+            (labels(&s), moved)
+        };
+        let (all, moved) = run((0, c(0)), (0, c(2)), Placement::After);
+        assert_eq!(all[0], ["LD X1", "LD X2", "LD X0", "OUT Y0", "OUT Y1"]);
+        assert_eq!(moved, "LD X0");
+        let (all, moved) = run((0, c(2)), (0, c(0)), Placement::Before);
+        assert_eq!(all[0], ["LD X2", "LD X0", "LD X1", "OUT Y0", "OUT Y1"]);
+        assert_eq!(moved, "LD X2");
+        let (all, moved) = run((0, c(1)), (0, a(1)), Placement::After);
+        assert_eq!(all[0], ["LD X0", "LD X2", "LD X1", "OUT Y0", "OUT Y1"]);
+        assert_eq!(moved, "LD X1");
+        let (all, moved) = run((0, a(1)), (0, a(0)), Placement::Before);
+        assert_eq!(all[0], ["LD X0", "LD X1", "LD X2", "OUT Y1", "OUT Y0"]);
+        assert_eq!(moved, "OUT Y1");
+        let (all, moved) = run((0, c(1)), (1, c(0)), Placement::Parallel);
+        assert_eq!(all, [vec!["LD X0", "LD X2", "OUT Y0", "OUT Y1"], vec!["LD X3", "LD X1", "OUT Y2"]]);
+        assert_eq!(moved, "LD X1");
+        // The only contact of a network leaves the safe placeholder behind.
+        let (all, moved) = run((1, c(0)), (0, c(0)), Placement::Before);
+        assert_eq!(all[1], ["LD M1001", "OUT Y2"]);
+        assert_eq!(moved, "LD X3");
+    }
+
     #[test]
     fn networks_copy_paste_and_move_with_their_comments() {
         let source = "; Bir\nLD X0\nOUT Y0\n\n; İki\nLD X1\nOUT Y1\nEND\n";

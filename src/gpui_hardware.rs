@@ -375,7 +375,7 @@ impl Workbench {
             .child(div().flex_1())
             .child(
                 div()
-                    .font_family("Consolas")
+                    .font_family(MONO_FONT)
                     .text_size(px(10.))
                     .text_color(rgb(accent))
                     .children(address.lines().map(|l| div().child(l.to_owned()))),
@@ -548,7 +548,7 @@ impl Workbench {
                 .child(self.button("hw-transfer-write", tr("Yaz · TO"), locked).ghost().when(!self.extra.hw_read, |b| b.primary())
                     .on_click(cx.listener(|this, _, _, cx| { this.extra.hw_read = false; cx.notify(); })))
                 .child(field(tr("CR numarası"), &self.extra.hw_cr)).child(field(tr("D başlangıcı"), &self.extra.hw_data)).child(field(tr("Kelime sayısı"), &self.extra.hw_count)))
-            .child(div().p_3().bg(rgb(0xf5f7fa)).font_family("Consolas").text_sm().text_color(rgb(if invalid { ERROR } else { TEXT })).child(text.clone()))
+            .child(div().p_3().bg(rgb(0xf5f7fa)).font_family(MONO_FONT).text_sm().text_color(rgb(if invalid { ERROR } else { TEXT })).child(text.clone()))
             .child(div().flex().flex_wrap().gap_2()
                 .child(self.button("hw-transfer-copy", tr("IL kodunu kopyala"), invalid).ghost().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))))
                 .child(self.button("hw-transfer-add", tr("Devre dışı program olarak ekle"), locked || invalid).on_click(cx.listener(move |this, _, _, cx| {
@@ -580,7 +580,7 @@ impl Workbench {
             rows = rows.child(div().flex().flex_wrap().items_center().gap_3().py_2().border_b_1().border_color(rgb(LINE))
                 .child(div().w(px(50.)).child(format!("{}", i + 2)))
                 .child(div().w(px(155.)).font_weight(FontWeight::SEMIBOLD).child(name.clone()))
-                .child(div().flex_1().min_w(px(120.)).font_family("Consolas").child(range))
+                .child(div().flex_1().min_w(px(120.)).font_family(MONO_FONT).child(range))
                 .child(Button::new(("hw-map-select", i)).label(tr("Seç")).small().ghost()
                     .on_click(cx.listener(move |this, _, _, cx| { this.extra.hw_selected = Some(i); cx.notify(); }))));
         }

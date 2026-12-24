@@ -3,6 +3,10 @@
 use gpui::Rgba;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Fonts that ship with the system; a missing family would fall back to a proportional one.
+pub const MONO_FONT: &str = if cfg!(target_os = "macos") { "Menlo" } else { "Consolas" };
+pub const UI_FONT: &str = if cfg!(target_os = "macos") { ".SystemUIFont" } else { "Segoe UI" };
+
 static DARK: AtomicBool = AtomicBool::new(false);
 
 pub fn set_dark(on: bool) {

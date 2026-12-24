@@ -345,7 +345,9 @@ impl Render for Workbench {
             (tr("ÇEVRİMDIŞI"), 0x4b5866)
         };
         // The dark application bar doubles as the window title bar: the left part drags
-        // the window, the buttons on the right are the system window controls.
+        // the window, the buttons on the right are the system window controls. macOS draws its
+        // own buttons on the left instead, so the bar only leaves room for them there.
+        let is_macos = cfg!(target_os = "macos");
         let control = |id: &'static str, icon: IconName, area: WindowControlArea| {
             let close = area == WindowControlArea::Close;
             div()
@@ -396,7 +398,7 @@ impl Render for Workbench {
             .flex()
             .items_center()
             .justify_between()
-            .pl_4()
+            .pl(px(if is_macos && !window.is_fullscreen() { 88. } else { 16. }))
             .bg(rgb(CHROME))
             .text_color(rgb(CHROME_TEXT))
             .child(
@@ -407,6 +409,15 @@ impl Render for Workbench {
                     .flex_1()
                     .h_full()
                     .window_control_area(WindowControlArea::Drag)
+                    .when(is_macos, |bar| {
+                        bar.on_mouse_down(MouseButton::Left, |event, window, _| {
+                            if event.click_count == 2 {
+                                window.titlebar_double_click();
+                            } else {
+                                window.start_window_move();
+                            }
+                        })
+                    })
                     .child(
                         div()
                             .size(px(22.))
@@ -539,7 +550,7 @@ impl Render for Workbench {
                             .child(badge_text),
                     ),
             )
-            .child(window_controls);
+            .when(!is_macos, |bar| bar.child(window_controls));
         let tool = |id: &'static str, icon: IconName, label: &'static str, disabled: bool| {
             Button::new(id)
                 .icon(icon)
@@ -1057,7 +1068,7 @@ impl Render for Workbench {
             .flex_col()
             .bg(rgb(BG))
             .text_color(rgb(TEXT))
-            .font_family("Segoe UI")
+            .font_family(UI_FONT)
             .text_sm()
             .child(header)
             .child(

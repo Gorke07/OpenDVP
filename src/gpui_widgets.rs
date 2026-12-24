@@ -60,7 +60,7 @@ impl TableDelegate for Registers {
                 .into_any_element();
         }
         div()
-            .font_family(if col < 2 { "Consolas" } else { "Segoe UI" })
+            .font_family(if col < 2 { MONO_FONT } else { UI_FONT })
             .text_sm()
             .text_color(rgb(if col == 2 { MUTED } else { TEXT }))
             .child(self.rows[row][col].clone())

@@ -85,7 +85,7 @@ impl Workbench {
                         div()
                             .w(px(170.))
                             .px_2()
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(if double { AMBER } else { TEXT }))
                             .truncate()
@@ -132,7 +132,7 @@ impl Workbench {
                     .child(
                         div()
                             .text_xl()
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(FontWeight::BOLD)
                             .child(device.to_string()),
                     )
@@ -224,7 +224,7 @@ impl Workbench {
                                 .gap_3()
                                 .child(
                                     div()
-                                        .font_family("Consolas")
+                                        .font_family(MONO_FONT)
                                         .text_sm()
                                         .child(entry.instruction.clone()),
                                 )

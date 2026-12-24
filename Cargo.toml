@@ -24,7 +24,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"], optio
 http = { version = "1", optional = true }
 async-trait = { version = "0.1", optional = true }
 gpui = { package = "gpui-pre", version = "=0.3.10", optional = true }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.10", optional = true }
+# font-kit only affects macOS, where GPUI draws no text at all without it.
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.10", features = ["font-kit"], optional = true }
 gpui-component = { version = "0.8.1", optional = true }
 gpui-kit-assets = { version = "0.8.1", optional = true }
 encoding_rs = "0.8"

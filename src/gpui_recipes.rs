@@ -455,7 +455,7 @@ impl Workbench {
                     div()
                         .w(px(90.))
                         .truncate()
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .child(target),
                 )
                 .child(div().w(px(50.)).child(ty))
@@ -464,7 +464,7 @@ impl Workbench {
                         .flex_1()
                         .min_w(px(70.))
                         .truncate()
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .text_color(rgb(if changed { ACCENT } else { TEXT }))
                         .child(saved),
                 )
@@ -473,7 +473,7 @@ impl Workbench {
                         .flex_1()
                         .min_w(px(70.))
                         .truncate()
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .child(current),
                 )
         };

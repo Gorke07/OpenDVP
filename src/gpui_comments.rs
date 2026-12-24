@@ -223,7 +223,7 @@ impl Workbench {
                     }))
                     .child(
                         cell(100.)
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(device.to_string()),
                     )

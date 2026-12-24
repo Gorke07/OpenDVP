@@ -305,13 +305,13 @@ impl Workbench {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.edit_symbol(&edit_name, window, cx)
                     }))
-                    .child(cell(170.).font_family("Consolas").font_weight(FontWeight::SEMIBOLD).child(name.clone()))
+                    .child(cell(170.).font_family(MONO_FONT).font_weight(FontWeight::SEMIBOLD).child(name.clone()))
                     .child(cell(80.).text_xs().child(if symbol.retain {
                         format!("{} ⚓", symbol.ty.name())
                     } else {
                         symbol.ty.name().to_owned()
                     }))
-                    .child(cell(150.).font_family("Consolas").child(device))
+                    .child(cell(150.).font_family(MONO_FONT).child(device))
                     .child(
                         div()
                             .flex_1()
@@ -321,7 +321,7 @@ impl Workbench {
                             .text_color(rgb(if symbol.comment.is_empty() { MUTED } else { TEXT }))
                             .child(if symbol.comment.is_empty() { "—".to_owned() } else { symbol.comment.clone() }),
                     )
-                    .child(cell(100.).font_family("Consolas").child(symbol.init.clone().unwrap_or_else(|| "—".into())))
+                    .child(cell(100.).font_family(MONO_FONT).child(symbol.init.clone().unwrap_or_else(|| "—".into())))
                     .child(
                         cell(150.).flex().gap_1().child(
                             Button::new(SharedString::from(format!("symbol-del-{name}")))

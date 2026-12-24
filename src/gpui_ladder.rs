@@ -44,6 +44,10 @@ fn power_of(e: &opendvp::plc::Expr, bit: &dyn Fn(Device) -> Option<bool>) -> Opt
 impl Workbench {
     pub(super) fn ladder(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::ladder_plot::Kind;
+        let dragging = self
+            .ladder_ui
+            .dragging
+            .filter(|_| cx.has_active_drag() && self.ladder_editable());
         let mut list = div()
             .id("ladder-scroll")
             .track_scroll(&self.ladder_scroll)
@@ -202,7 +206,7 @@ impl Workbench {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .text_xs()
                                 .text_color(rgb(color))
                                 .child(symbol.label.clone()),
@@ -215,7 +219,7 @@ impl Workbench {
                                 .top(px(symbol.y - 32.))
                                 .w(px(100.))
                                 .text_center()
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .text_sm()
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(rgb(color))
@@ -254,7 +258,7 @@ impl Workbench {
                                 .top(px(symbol.y + symbol.height / 2. + 4.))
                                 .w(px(136.))
                                 .text_center()
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .text_xs()
                                 .text_color(rgb(if self.bridge.is_some() && state.is_none() {
                                     0x946113
@@ -270,8 +274,7 @@ impl Workbench {
                     let active = self.ladder_ui.selection == Some((index, target));
                     let hit_width = (symbol.width + 12.).max(68.);
                     // Hit area: outline only, so the symbol and its state stay visible.
-                    field = field.child(
-                        div()
+                    let hit = div()
                             .id(SharedString::from(format!(
                                 "ladder-element-{index}-{symbol_index}"
                             )))
@@ -286,10 +289,22 @@ impl Workbench {
                             .border_color(gpui::transparent_black())
                             .hover(|s| s.border_color(rgb(0x9fd3d8)))
                             .when(active, |e| e.border_2().border_color(rgb(ACCENT)))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.select_element(index, target, None, window, cx)
-                            })),
-                    );
+                            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                                this.select_element(index, target, None, window, cx);
+                                if event.click_count() == 2 {
+                                    this.begin_inline(index, target, window, cx);
+                                }
+                            }));
+                    field = field.child(if self.ladder_editable() {
+                        let item = super::interactive::DragItem::Existing {
+                            net: index,
+                            target,
+                            label: symbol.label.clone(),
+                        };
+                        self.draggable(hit, item, cx)
+                    } else {
+                        hit
+                    });
                     if self.ladder_editable()
                         && index == self.selected
                         && (active || self.ladder_ui.tool.is_some())
@@ -324,6 +339,46 @@ impl Workbench {
                             )));
                         }
                     }
+                }
+                if let Some(condition) = dragging {
+                    field = self.drop_zones(field, index, &plot, condition, cx);
+                }
+                if let Some(edit) = self.ladder_ui.editing.as_ref().filter(|e| e.net == index)
+                    && let Some(symbol) = plot.symbols.iter().find(|s| s.target == edit.target)
+                {
+                    let block = matches!(symbol.kind, Kind::Block);
+                    let (w, top) = if block {
+                        (symbol.width.max(200.), symbol.y - 17.)
+                    } else {
+                        (104., symbol.y - 40.)
+                    };
+                    field = field.child(
+                        div()
+                            .id("ladder-inline")
+                            .occlude()
+                            .absolute()
+                            .left(px((symbol.x - w / 2.).min(width - w - 4.)))
+                            .top(px(top))
+                            .w(px(w))
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .bg(rgb(PANEL))
+                            .when(block, |row| {
+                                row.child(
+                                    div()
+                                        .font_family(MONO_FONT)
+                                        .text_xs()
+                                        .child(edit.mnemonic().to_owned()),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(Input::new(&self.ladder_ui.inline).small()),
+                            ),
+                    );
                 }
                 let selected = index == self.selected;
                 // Network block in the style of common PLC IDEs: a header band with the
@@ -479,7 +534,88 @@ impl Workbench {
                     .child(self.compile_error.clone().unwrap_or_default()),
             );
         }
-        list.into_any_element()
+        div()
+            .id("ladder-editor")
+            .track_focus(&self.ladder_ui.focus)
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                this.ladder_key(event, window, cx)
+            }))
+            .flex_1()
+            .min_h_0()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(self.element_bar(cx))
+            .when_some(self.ladder_ui.feedback.clone(), |column, error| {
+                column.child(
+                    div().px_3().py_1().flex_shrink_0().child(
+                        gpui_component::alert::Alert::error("ladder-feedback", error).small(),
+                    ),
+                )
+            })
+            .child(list)
+            .into_any_element()
+    }
+    /// Targets shown while an instruction is dragged: before / after / parallel to each
+    /// contact, above / below each output; anywhere else drops at the end of the network.
+    fn drop_zones(
+        &self,
+        field: Div,
+        net: usize,
+        plot: &crate::ladder_plot::Plot,
+        condition: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        use super::interactive::DragItem;
+        use crate::gpui_model::{Placement, Target};
+        let zone = |id: String, (x, y, w, h): (f32, f32, f32, f32), target, place, cx: &mut Context<Self>| {
+            div()
+                .id(SharedString::from(id))
+                .occlude()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(w))
+                .h(px(h))
+                .rounded(px(3.))
+                .border_1()
+                .border_color(rgb(0x9fd3d8))
+                .drag_over::<DragItem>(|s, _, _, _| {
+                    s.bg(gpui::Hsla::from(rgb(ACCENT)).opacity(0.45)).border_color(rgb(ACCENT))
+                })
+                .on_drop(cx.listener(move |t, item: &DragItem, window, cx| {
+                    t.drop_item(item, (net, target), place, window, cx);
+                }))
+        };
+        let mut field = field;
+        if let Some((_, end)) = self.network_end(net) {
+            let whole = (0., 0., plot.width, plot.height);
+            field = field.child(zone(format!("drop-{net}-end"), whole, end, Placement::After, cx));
+        }
+        for (i, s) in plot.symbols.iter().enumerate() {
+            let zones = match s.target {
+                Target::Condition(_) if condition => {
+                    let half = (s.width / 2. + 12.).max(54.);
+                    vec![
+                        ((s.x - half, s.y - 36., half - 2., 50.), Placement::Before),
+                        ((s.x + 2., s.y - 36., half - 2., 50.), Placement::After),
+                        ((s.x - half, s.y + 16., half * 2., 20.), Placement::Parallel),
+                    ]
+                }
+                Target::Action(_) if !condition => {
+                    let half = s.width / 2. + 8.;
+                    vec![
+                        ((s.x - half, s.y - 40., half * 2., 39.), Placement::Before),
+                        ((s.x - half, s.y + 1., half * 2., 39.), Placement::After),
+                    ]
+                }
+                _ => continue,
+            };
+            for (n, (bounds, place)) in zones.into_iter().enumerate() {
+                field = field.child(zone(format!("drop-{net}-{i}-{n}"), bounds, s.target, place, cx));
+            }
+        }
+        field
     }
     pub(super) fn comparison_view(&self) -> AnyElement {
         let mut body=div().id("comparison-scroll").flex_1().overflow_y_scroll().p_5().flex().flex_col().gap_2()
@@ -510,7 +646,7 @@ impl Workbench {
                     .border_b_1()
                     .border_color(rgb(LINE))
                     .bg(rgb(if local == native { PANEL } else { 0xfff0e9 }))
-                    .font_family("Consolas")
+                    .font_family(MONO_FONT)
                     .child(div().w(px(100.)).child(device.clone()))
                     .child(div().w(px(100.)).child(kind.clone()))
                     .child(div().w(px(120.)).child(local.to_string()))
@@ -629,7 +765,7 @@ impl Workbench {
                 .child(
                     div()
                         .text_xl()
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(if accent { ACCENT } else { TEXT }))
                         .child(value),
@@ -638,7 +774,7 @@ impl Workbench {
         let axis_label = |v: f32| {
             div()
                 .text_xs()
-                .font_family("Consolas")
+                .font_family(MONO_FONT)
                 .text_color(rgb(MUTED))
                 .child(format(Some(v)))
         };
@@ -693,7 +829,7 @@ impl Workbench {
                     .items_center()
                     .border_b_1()
                     .border_color(rgb(0xedf0f4))
-                    .font_family("Consolas")
+                    .font_family(MONO_FONT)
                     .text_xs()
                     .child(
                         div()

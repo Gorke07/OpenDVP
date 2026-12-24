@@ -93,7 +93,7 @@ impl Workbench {
                 .border_1()
                 .border_color(rgb(MUTED))
                 .text_xs()
-                .font_family("Consolas")
+                .font_family(MONO_FONT)
                 .child(text)
         };
         let copy_button = |id: &'static str, label: &'static str, text: String, cx: &mut Context<Self>| {

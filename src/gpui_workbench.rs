@@ -61,7 +61,7 @@ mod live;
 mod st_library;
 #[path = "gpui_theme.rs"]
 pub mod colors;
-use colors::rgb;
+use colors::{MONO_FONT, UI_FONT, rgb};
 
 // Engineering-tool palette: light work area, dark chrome, petrol accent; orange marks
 // an online session and green/amber the CPU mode, as in common PLC IDEs.
@@ -1539,7 +1539,7 @@ impl Workbench {
                         .bordered(false)
                         .disabled(locked)
                         .aria_label(if st { "Structured Text" } else { "Instruction List" })
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .text_sm(),
                 ),
             )
@@ -1598,7 +1598,7 @@ impl Workbench {
                         div()
                             .id("generated-il-scroll")
                             .overflow_y_scroll()
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .text_sm()
                             .child(text),
                     ),
@@ -1630,7 +1630,7 @@ impl Workbench {
                             });
                         } cx.notify();
                     }))))
-                .child(div().id("read-preview").overflow_y_scroll().font_family("Consolas").text_sm().child(source.clone())));
+                .child(div().id("read-preview").overflow_y_scroll().font_family(MONO_FONT).text_sm().child(source.clone())));
         }
         body.into_any_element()
     }
@@ -1766,7 +1766,7 @@ impl Workbench {
                             .px_3()
                             .py_2()
                             .bg(rgb(PANEL))
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .text_sm()
                             .child(format!(
                                 "{}:{}  {}",

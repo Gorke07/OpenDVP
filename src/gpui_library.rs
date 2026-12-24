@@ -58,7 +58,7 @@ impl Workbench {
                             div()
                                 .w(px(64.))
                                 .flex_shrink_0()
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .text_xs()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(if selected { ACCENT } else { TEXT }))
@@ -174,7 +174,7 @@ impl Workbench {
         };
         let mut syntax = card().child(card_title(tr("Sözdizimi"))).child(
             div()
-                .font_family("Consolas")
+                .font_family(MONO_FONT)
                 .text_lg()
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(item.template),
@@ -193,7 +193,7 @@ impl Workbench {
                     .child(
                         div()
                             .w(px(80.))
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .child(operand.to_string()),
                     )
                     .child(div().child(palette::operand_role(operand))),
@@ -227,7 +227,7 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(CHROME_TEXT))
                             .child(item.symbol),
@@ -274,7 +274,7 @@ impl Workbench {
                                 .rounded(px(4.))
                                 .border_1()
                                 .border_color(rgb(LINE))
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .text_sm()
                                 .child(f.clone())
                         })),
@@ -290,7 +290,7 @@ impl Workbench {
                     .p_3()
                     .rounded(px(4.))
                     .bg(rgb(0xf6f8fa))
-                    .font_family("Consolas")
+                    .font_family(MONO_FONT)
                     .text_sm()
                     .children(example.lines().map(|l| div().child(l.to_owned()))),
             ),

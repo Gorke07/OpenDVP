@@ -44,7 +44,9 @@ Get-FileHash .\OpenDVP-0.2.0-beta.1-windows-x64.zip -Algorithm SHA256
 
 - **Ladder editor** – select networks, add series NO/NC contacts, parallel
   branches, swap coils, add and delete networks, undo/redo. Every edit is
-  compiled first; a candidate that does not compile is never applied.
+  compiled first; a candidate that does not compile is never applied. Drag
+  instructions from the element bar or the palette onto the diagram, and
+  double-click an element to type its address in place.
 - **Source editors** – IL and ST with search (Ctrl+F), device search, symbol
   addresses, generated-IL view and export. 318 instruction families / 600
   recognised spellings are covered by the compiler and simulator.

@@ -185,7 +185,7 @@ impl Workbench {
                     .items_center()
                     .border_b_1()
                     .border_color(rgb(0xedf0f4))
-                    .font_family("Consolas")
+                    .font_family(MONO_FONT)
                     .text_sm()
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(0xf1f4f7)))

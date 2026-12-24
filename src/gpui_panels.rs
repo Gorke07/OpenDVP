@@ -305,7 +305,7 @@ impl Panels {
         }
     }
     fn profile_path() -> Option<PathBuf> {
-        std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("OpenDVP/connections.json"))
+        opendvp::settings::config_dir().map(|dir| dir.join("connections.json"))
     }
 }
 impl Workbench {
@@ -1342,7 +1342,7 @@ impl Workbench {
                     .when(state == Some(true), |r| r.bg(rgb(0xf0faf3)))
                     .child(
                         cell(90.)
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(if used {
                                 FontWeight::SEMIBOLD
                             } else {
@@ -1384,7 +1384,7 @@ impl Workbench {
                             )
                             .child(
                                 div()
-                                    .font_family("Consolas")
+                                    .font_family(MONO_FONT)
                                     .text_xs()
                                     .text_color(rgb(color))
                                     .child(text),

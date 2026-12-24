@@ -34,7 +34,7 @@ impl TableDelegate for DataRows {
         _: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
         div()
-            .font_family("Consolas")
+            .font_family(MONO_FONT)
             .text_sm()
             .child(self.rows[r][c].clone())
     }

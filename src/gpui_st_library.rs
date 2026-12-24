@@ -120,7 +120,7 @@ impl Workbench {
                             .gap_2()
                             .child(
                                 div()
-                                    .font_family("Consolas")
+                                    .font_family(MONO_FONT)
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(e.name.clone()),
                             )
@@ -192,7 +192,7 @@ impl Workbench {
                 .flex_col()
                 .gap_2()
         };
-        let mono = |text: String| div().font_family("Consolas").text_sm().child(text);
+        let mono = |text: String| div().font_family(MONO_FONT).text_sm().child(text);
         let signature = match &e.returns {
             Some(t) => format!("FUNCTION {} : {t}", e.name),
             None => format!("FUNCTION_BLOCK {}", e.name),
@@ -210,11 +210,11 @@ impl Workbench {
                         .child(
                             div()
                                 .w(px(140.))
-                                .font_family("Consolas")
+                                .font_family(MONO_FONT)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(p.name.clone()),
                         )
-                        .child(div().font_family("Consolas").text_color(rgb(MUTED)).child(p.ty.clone())),
+                        .child(div().font_family(MONO_FONT).text_color(rgb(MUTED)).child(p.ty.clone())),
                 );
             }
             c
@@ -242,7 +242,7 @@ impl Workbench {
                                 div()
                                     .text_xl()
                                     .font_weight(FontWeight::BOLD)
-                                    .font_family("Consolas")
+                                    .font_family(MONO_FONT)
                                     .child(e.name.clone()),
                             )
                             .child(Self::heading(format!(

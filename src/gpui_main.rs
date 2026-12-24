@@ -65,8 +65,11 @@ fn main() {
                     titlebar: Some(TitlebarOptions {
                         title: Some("OpenDVP".into()),
                         appears_transparent: true,
+                        // macOS: centre the system buttons in the 40 px application bar.
+                        traffic_light_position: Some(point(px(13.), px(13.))),
                         ..Default::default()
                     }),
+                    app_owns_titlebar_drag: true,
                     ..Default::default()
                 },
                 |window, cx| {

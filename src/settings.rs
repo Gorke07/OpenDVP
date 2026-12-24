@@ -143,11 +143,18 @@ impl Settings {
     }
 }
 
+/// `%LOCALAPPDATA%\OpenDVP` (or the XDG/HOME equivalent on other platforms).
+pub fn config_dir() -> Option<PathBuf> {
+    config_dir_from(|name| std::env::var_os(name))
+}
+
+fn config_dir_from(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let base = var("LOCALAPPDATA").or_else(|| var("XDG_CONFIG_HOME")).or_else(|| var("HOME"))?;
+    Some(PathBuf::from(base).join("OpenDVP"))
+}
+
 fn file() -> Option<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .or_else(|| std::env::var_os("HOME"))?;
-    Some(PathBuf::from(base).join("OpenDVP").join("settings.txt"))
+    Some(config_dir()?.join("settings.txt"))
 }
 
 fn cell() -> &'static Mutex<Settings> {
@@ -208,6 +215,17 @@ pub fn reset_defaults() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn config_dir_falls_back_to_home_without_localappdata() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            config_dir_from(move |name| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| v.into()))
+        };
+        assert_eq!(env(&[("LOCALAPPDATA", "local"), ("HOME", "home")]), Some(PathBuf::from("local").join("OpenDVP")));
+        assert_eq!(env(&[("XDG_CONFIG_HOME", "xdg"), ("HOME", "home")]), Some(PathBuf::from("xdg").join("OpenDVP")));
+        assert_eq!(env(&[("HOME", "home")]), Some(PathBuf::from("home").join("OpenDVP")));
+        assert_eq!(env(&[]), None);
+    }
 
     #[test]
     fn round_trips() {

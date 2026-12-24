@@ -236,7 +236,7 @@ impl Workbench {
                         div()
                             .w(px(170.))
                             .px_3()
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .font_weight(FontWeight::SEMIBOLD)
                             .truncate()
                             .child(self.device_title(device)),
@@ -274,7 +274,7 @@ impl Workbench {
                     .child(
                         div()
                             .w(px(150.))
-                            .font_family("Consolas")
+                            .font_family(MONO_FONT)
                             .text_sm()
                             .text_color(rgb(if value == "TRUE" { GREEN } else { TEXT }))
                             .child(value),
@@ -296,7 +296,7 @@ impl Workbench {
                                         .child("F"),
                                 )
                                 .child(
-                                    div().font_family("Consolas").text_sm().child(v.to_string()),
+                                    div().font_family(MONO_FONT).text_sm().child(v.to_string()),
                                 ),
                             None => div().text_xs().text_color(rgb(MUTED)).child("—"),
                         }),

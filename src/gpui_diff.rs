@@ -124,7 +124,7 @@ impl Workbench {
                 )
                 .child(
                     div()
-                        .font_family("Consolas")
+                        .font_family(MONO_FONT)
                         .text_sm()
                         .children(code.iter().map(|l| div().child(l.clone()))),
                 ),

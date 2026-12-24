@@ -44,7 +44,8 @@ Get-FileHash .\OpenDVP-0.2.0-beta.1-windows-x64.zip -Algorithm SHA256
 
 - **Ladder düzenleyici** – ağ seçimi, seri NO/NC kontak, paralel dal, bobin
   değiştirme, ağ ekleme/silme, geri al/yinele. Her değişiklik önce derlenir;
-  derlenmeyen aday kaynağa uygulanmaz.
+  derlenmeyen aday kaynağa uygulanmaz. Komutlar üstteki eleman çubuğundan veya
+  paletten ladder'a sürüklenir; adres, elemana çift tıklanarak yerinde yazılır.
 - **Kaynak editörleri** – IL ve ST; arama (Ctrl+F), cihaz araması, sembol
   adresleri, üretilen IL görünümü ve dışa aktarma. Derleyici ve simülatör
   318 komut ailesini / 600 yazımı kapsar.
